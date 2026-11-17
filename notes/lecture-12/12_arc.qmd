@@ -1,0 +1,231 @@
+---
+title: "STAT 5014 — Lecture 12: Connecting to VT's ARC"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    embed-resources: true
+---
+
+## Getting an Account
+
+Every VT student can have an ARC account, which can be obtained by:
+
+1. Requesting it yourself through [ColdFront](https://coldfront.arc.vt.edu), ARC's allocation portal. You will not need an allocation of your own for this course; I've added you to **`stat-5014`**, which has two million core-hours on each of TinkerCliffs, Owl, and Falcon. (Weird words, we'll discuss soon.)
+2. Asking your advisor to add you to their project, which is how you get a research allocation.
+
+Once your account exists, type `quota` at the prompt to list (1) your active allocations, (2) which cluster each allocation covers, and (3) the hours left on the allocations.
+
+## Connecting
+
+ARC only accepts connections from Virginia Tech networks. On campus, you are fine on eduroam, but off-campus you need the [VT VPN](https://www.nis.vt.edu/ServicePortfolio/Network/RemoteAccess-VPN.html). Note that the "VT Open WiFi" network does not count!
+
+If you have not set up the VPN before, then the install instructions for each operating system are at VT's [4Help](https://4help.vt.edu).
+
+ARC runs several clusters. The main two that we'll discuss today are **TinkerCliffs**, the general-purpose flagship, and **Owl**, a newer and larger-memory system. In your terminal, you can access either via:
+
+```bash
+ssh yourpid@tinkercliffs1.arc.vt.edu # tinkercliffs2 also works
+ssh yourpid@owl1.arc.vt.edu # owl2 and owl3 also exist
+```
+
+You authenticate with your PID and password, then approve a Duo push. (Shoutout to [Jack](https://www.stat.vt.edu/content/stat_vt_edu/en/people/gradstudent/jcr:content/content/vtmulticolumn_634972334/vt-items_0/adaptiveimage.transform/xl-medium/image.jpg) for figuring that last part out!)
+
+If you're going to do this daily, then let's save you some time by doing two things. The first is SSH keys, which ARC documents and which make later logins passwordless.
+
+An **SSH key** is a matched pair of files: the private half stays on your laptop, the public half goes on the cluster, and the two are checked against each other at login instead of a password. ARC's walkthrough is [Setting up and using SSH Keys](https://docs.arc.vt.edu/usage/sshkeys.html).
+
+```bash
+## create the key pair on your laptop; do this once
+ssh-keygen -t ed25519 # -t picks the algorithm; ed25519 is the current default
+
+## copy the public half up to the cluster; do this once per cluster.
+ssh-copy-id yourpid@tinkercliffs1.arc.vt.edu # the last time it asks for your password
+```
+
+The second thing we'll do is use an alias, which we covered all the way back in Lecture 1. Put this in `~/.ssh/config` on your laptop:
+
+```
+Host tinkercliffs
+    HostName tinkercliffs1.arc.vt.edu
+    User yourpid
+```
+
+Now, `ssh tinkercliffs` is all you need to type. Note that VS Code's Remote-SSH extension reads that same file, so the alias shows up in its host list without any further setup. When you connect, VS Code installs and runs a small server on the cluster, so your file tree, your editor, and your integrated terminal are all operating on ARC while the window itself stays on your laptop; see the further readings for the details.
+
+Alternatively, you do not need to use a terminal! **Open OnDemand**, a web portal at [ood.arc.vt.edu](https://ood.arc.vt.edu), gives you a file browser, a shell, and interactive sessions of RStudio, Jupyter, VS Code, and much more in your browser with nothing installed locally. You still need to be connected to VT networks to do this, though!
+
+## Hitting an Error?
+
+An IT friend of mine said he constantly asks these questions when people hit errors on ARC:
+
+1. Are you on a VT network or on the VPN? (*Hint*: you *should* be.)
+2. Is the hostname numbered (`tinkercliffs1`, not `tinkercliffs`)?
+3. Do you have an account on *that* cluster?
+4. Does your PID password still work? (Test it at `onecampus.vt.edu`.)
+
+## The Login Node Is Not a Compute Node
+
+This is the one rule that will make somebody unpopular (as if they were a Thunder fan). When you `ssh` in, you'll land on a **login node**, which is shared; it is common for forty to sixty people to be on the same login node at once. ARC's acceptable-use policy allows you to edit files, compile lightly, move data, and submit and monitor jobs there. However, it does not allow you to run anything CPU-intensive or memory-intensive.
+
+If you want a shell on a real compute node, then ask for one:
+
+```bash
+## ask which machine you are on; right now, that is a login node
+hostname # prints tinkercliffs2
+
+## ask Slurm for an interactive shell on a compute node
+## -A names the allocation to charge (use stat-5014)
+interact -A stat-5014 # defaults to one core for one hour
+
+## ask again; the answer should've changed
+hostname # prints a compute node (e.g., tc042)
+```
+
+If `hostname` still says `tinkercliffs2`, then whatever you run next is running on the login node! 
+
+Type `exit` to close the session. Use `squeue -u $USER` to see all open sessions.
+
+## Where Your Files Live
+
+Alright, now that we've added a remote server to your workflow, it's worth discussing the organization of your files on the server:
+
+| Location | Size | Use it for |
+|:--|:--|:--|
+| `/home/yourpid` | 640 GB | code, scripts, small inputs |
+| `/projects/stat-5014` | 10 TB | data and results shared across the project |
+| `/scratch/yourpid` | large and fast | working files that a running job reads and writes |
+
+Run `quota` at the prompt to see where you're at. Note that many programs write configuration to `/home`, so try not to store a lot of stuff there.
+
+Two warnings about `/scratch`. It is working space... not storage. And each cluster has its own, so what you wrote to `/scratch` on TinkerCliffs is not visible from Owl. Generally, ARC does not guarantee backups anywhere.
+
+## Moving Files In and Out
+
+For a handful of files, you can use `scp` and `rsync`:
+
+```bash
+## copy one file up; the colon separates the host from the path that you are writing to
+scp results.csv yourpid@tinkercliffs1.arc.vt.edu:/home/yourpid/
+
+## copy a whole directory, re-sending only what has changed since last time
+rsync -av folder-name yourpid@tinkercliffs1.arc.vt.edu:/projects/stat-5014/analysis/ # -a preserves timestamps, -v lists what moved
+```
+
+For anything large, ARC asks you to use the dedicated transfer host instead, which keeps your 3+ GB upload from slowing down the forty other people sharing that login node:
+
+```bash
+## same as above but through ARC's dedicated transfer host rather than a login node
+scp -r mydata yourpid@datatransfer.arc.vt.edu:/projects/stat-5014/ # -r sends the directory and everything inside it
+```
+
+You can also use Open OnDemand, which has a file browser with upload and download buttons; this is the easiest way to move one file. And **[Globus](https://docs.arc.vt.edu/software/globus.html)**, a managed transfer service ARC supports, is great for very large or long-running transfers because it resumes rather than fails when your laptop sleeps.
+
+Note that our project directory does not live inside your home directory, so `cd stat-5014` from your terminal will not work. The path begins at the root of the filesystem:
+
+```bash
+cd /projects/stat-5014 # works from anywhere because the path is absolute
+cd stat-5014 # works only when you are already in /projects
+```
+
+If you would rather not type that every time, then a shortcut in your home directory saves the trouble:
+
+```bash
+ln -s /projects/stat-5014 ~/stat-5014 # once; afterward, cd ~/stat-5014 from anywhere
+```
+
+## Running Something
+
+### Loading Software
+
+ARC uses **Lmod**, an environment module system, rather than installing everything globally. You can ask for software by loading a module:
+
+```bash
+## modules apply to the current session only, so you load them again in every new shell and in every job script
+module spider R # search for R: what versions exist, and what must be loaded first
+module load R # add R to this session's environment
+module list # show everything loaded right now
+module reset # unload everything; back to ARC's defaults
+```
+
+[Here's](https://docs.arc.vt.edu/software/01table.html) a list of available modules on ARC.
+
+### A Batch Job
+
+A batch job is a shell script with Slurm directives at the top. **Slurm** is essentially a scheduler that reads those lines, waits until the resources are free, and runs the script on a compute node; see [SchedMD's documentation](https://slurm.schedmd.com/) for more details.
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=sim # the name this shows up under in squeue
+#SBATCH --account=stat-5014 # our course allocation, which is what gets charged
+#SBATCH --partition=normal_q # which pool of nodes to run on
+#SBATCH --nodes=1 # keep it all on one machine
+#SBATCH --cpus-per-task=16 # sixteen cores on that machine
+#SBATCH --time=0-01:00:00 # DD-HH:MM:SS; jobs are killed at the limit, so overestimate
+
+## a job starts in a clean environment, so load your modules again here
+module reset
+module load R # use the name module spider gave you
+
+Rscript simulation.R
+```
+
+Save that script to a file, named whatever you like;  let's call it `jobscript.sh` here. You submit that file with `sbatch jobscript.sh`, and you'll then get a job ID. Your output, including anything the script printed, goes to `slurm-<jobid>.out` in the directory that you submitted from. 
+
+Note that batch jobs can and should be run from the login node because they don't actually *use* the login node; they call for an interactive session for you!
+
+Three other commands are worth memorizing: 
+
+1. `squeue -u yourpid` shows what you have queued or are running.
+2. `scancel <jobid>` kills a job that you realized is wrong. 
+3. `sacct -j <jobid>` tells you afterward how long it actually took, which is how you learn what to ask for next time.
+
+### How Many Cores Did You Actually Get?
+
+Let's say that your job asked for 16 cores. On a shared compute node, `detectCores()` reports every core on the machine, which may be 128. If you hand that number to `mclapply()`, then you have just requested 128 workers on 16 cores and on hardware that you are sharing with someone else (for my NBA fans, this is akin to being a Pat Bev fan). Read the allocation from Slurm instead. In R, you'd use:
+
+```r
+ncore <- as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", unset = "1"))
+```
+
+Python and Julia have the same fix: `os.cpu_count()` and `Sys.CPU_THREADS` are also describing the hardware rather than your share of it, respectively.
+
+### A Thousand Simulations at Once
+
+Last week, we parallelized across the cores of our machine. A cluster lets you go up one level. If your simulation study has 500 settings, then rather than one job that loops over them, submit 500 one-core jobs that each do one. Slurm calls this a **job array**, which you can specify by modifying your `jobscript.sh`:
+
+```bash
+#SBATCH --array=1-500 # run this same script 500 times with indices 1 through 500
+#SBATCH --cpus-per-task=1 # one core each so the 500 tasks run beside each other
+#SBATCH --output=logs/sim_%A_%a.out # one log per task; %A is the array id, %a the task index
+
+## Slurm sets SLURM_ARRAY_TASK_ID to this task's own index
+## note that logs/ must already exist
+Rscript one_setting.R $SLURM_ARRAY_TASK_ID
+```
+
+Each task gets its own value of `SLURM_ARRAY_TASK_ID`, and the script reads it as an argument:
+
+```r
+## commandArgs() collects whatever followed the script name
+## [1] is the index Slurm passed in (e.g., SLURM_ARRAY_TASK_ID)
+task <- as.integer(commandArgs(trailingOnly = TRUE)[1])
+set.seed(task) # reproducible yet different for every setting
+```
+
+Note the convenience of using the task index as the seed. Your 500 runs are independent, and any one of them can be reproduced later on its own. Then, Slurm schedules the tasks as cores become available, so instead of waiting for 500 settings in sequence, you'll wait for however many the scheduler runs at once. If you would rather not occupy the queue all at once, then `--array=1-500%20` caps it at twenty concurrent tasks.
+
+## Further Readings
+
+- [Using VS Code on ARC Clusters](https://docs.arc.vt.edu/usage/vscode_remote_ssh.html) covers the Remote-SSH setup above, including how to attach VS Code to a compute node instead of a login node.
+- [Data transfer tools](https://docs.arc.vt.edu/usage/data_transfer.html) covers `scp`, `rsync`, Globus, and FileZilla.
+
+## Where to Get Help
+
+- [docs.arc.vt.edu](https://docs.arc.vt.edu) is the (exhaustive) documentation I learned from.
+- [arc.vt.edu/office-hours](https://arc.vt.edu/office-hours) holds Zoom office hours, which are the fastest route to an answer if I don't have it.
+- [arc.vt.edu/help](https://arc.vt.edu/help) accepts help tickets for peskier problems!
+
+## Before Next Lecture
+
+- Confirm that you can reach a login node, whether by `ssh` or Open OnDemand. Then, run `interact`, and check with `hostname` that you actually landed on a compute node.
