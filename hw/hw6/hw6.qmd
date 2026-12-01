@@ -1,0 +1,18 @@
+---
+title: "STAT 5014 — Homework 6: Present a Faculty Member's Research"
+format:
+  html:
+    embed-resources: true
+---
+
+Pick a VT Statistics faculty member you might want to do research with and make a talk on one of their papers or on a line of their research in either Beamer or Quarto. The department's [People page](https://stat.vt.edu/people.html) is a good place to start looking.
+
+## Submission Checklist
+
+Submit your source file (`.tex` or `.qmd`) and the rendered PDF or HTML before the due date. You pass if your deck has:
+
+- [ ] At least 10 slides, including a title slide.
+- [ ] At least one graphic and one table.
+- [ ] Two columns on at least one slide.
+- [ ] Pauses (e.g., `\pause` or `. . .`).
+- [ ] A theme other than the default.
