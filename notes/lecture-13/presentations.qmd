@@ -1,0 +1,172 @@
+---
+title: "STAT 5014 — Lecture 13: Presentations"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    embed-resources: true
+---
+
+You already know how to write a LaTeX article and a Quarto document. Let's now use these tools to make presentations!
+
+## Beamer
+
+Going from an article to **Beamer**, LaTeX's slide class, takes three changes:
+
+1. Swap the document class for `\documentclass[aspectratio=169]{beamer}`. The `aspectratio=169` option gives you widescreen slides instead of the 4:3 default.
+2. Put your content inside **frames**, Beamer's word for slides: everything between `\begin{frame}{Title}` and `\end{frame}` is one slide.
+3. Put the title page in a frame of its own with `\titlepage`.
+
+Your preamble (`\usepackage`, `\title`, `\author`, `\newcommand`) carries over unchanged. Here's a complete deck that compiles on Overleaf as is:
+
+```latex
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid} % optional
+
+\title{Results From 500 Array Jobs}
+\author{Your Name}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{The Simulation}
+  \begin{itemize}
+    \item 500 settings, one array task each
+    \item<2-> Each task seeded by its own index
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{What I Found}
+  The coverage held up in \alert{every} setting.
+
+  \pause
+
+  Except, of course, the setting my committee asked about.
+\end{frame}
+
+\begin{frame}{Two Columns}
+  \begin{columns}
+    \begin{column}{0.5\textwidth}
+      Left side
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{block}{A Titled Box}
+        Right side
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}
+```
+
+A handful of commands only make sense on slides:
+
+| Command | What it does |
+|:--|:--|
+| `\pause` | reveals everything after it on the next click |
+| `\item<2->` | shows that item from the second click onward |
+| `\begin{columns}` and `\begin{column}{0.5\textwidth}` | puts content side-by-side |
+| `\begin{block}{Title}` | draws a titled box (`alertblock` and `exampleblock` are variants) |
+| `\alert{text}` | emphasizes text in the theme's highlight color |
+| `\usetheme{Madrid}` | changes the look; the user guide pictures every built-in theme |
+
+[This theme matrix](https://mpetroff.net/files/beamer-theme-matrix/) shows every built-in theme in every built-in color theme. Once you find a pair you like, you can set the colors with `\usecolortheme{}` (e.g., `\usecolortheme{beaver}`).
+
+If a frame contains verbatim code (e.g., `verbatim`, `lstlisting`, or `minted`), then it needs the `[fragile]` option, as in `\begin{frame}[fragile]{Some R Code}`; without it, the compile fails outright. 
+
+Also, every click is its own page of the PDF, so the deck above is six pages for four slides. If you're emailing the PDF, then `\documentclass[handout]{beamer}` collapses the clicks.
+
+## Quarto
+
+Going from a Quarto document to a Quarto deck takes two changes:
+
+1. Set `format: revealjs` for HTML slides, which is built on **reveal.js**, a JavaScript slide library. Note that `format: beamer` and `format: pptx` also work, and the same file renders to all three; revealjs is generally the cleanest and less error-prone.
+2. Let your headings make the slides. The YAML `title` and `author` become the title slide, `##` starts a new slide, `#` makes a section title slide, and `---` starts a slide without a title.
+
+Everything else (chunks, chunk options, math, citations) works as it does in your documents. Here's the same talk:
+
+````markdown
+---
+title: "Results From 500 Array Jobs"
+author: "Your Name"
+format: revealjs
+---
+
+## The Simulation
+
+::: {.incremental}
+- 500 settings, one array task each
+- Each task seeded by its own index
+:::
+
+## What I Found
+
+The coverage held up in **every** setting.
+
+. . .
+
+Except, of course, the setting my committee asked about.
+
+## Two Columns
+
+:::: {.columns}
+::: {.column width="50%"}
+Left side
+:::
+::: {.column width="50%"}
+Right side
+:::
+::::
+
+::: {.notes}
+Only I see this in the speaker view.
+:::
+````
+
+The new syntax:
+
+| Syntax | What it does |
+|:--|:--|
+| `. . .` on its own line | pauses; the rest appears on the next click |
+| `::: {.incremental}` around a list | reveals the list one item at a time |
+| `:::: {.columns}` with `::: {.column width="50%"}` | puts content side-by-side |
+| `::: {.notes}` | adds speaker notes; press `S` while presenting to see them |
+| `## Title {.smaller}` | shrinks the text on a crowded slide (`{.scrollable}` scrolls instead) |
+
+Quarto also has themes. In fact, revealjs comes with eleven (e.g., `simple`, `serif`, and `night`) that you can choose under the format:
+
+```yaml
+format:
+  revealjs:
+    theme: simple
+```
+
+You can also tweak a theme with your own `.scss` file, as the [themes page](https://quarto.org/docs/presentations/revealjs/themes) describes. With `format: beamer`, the same `theme:` key takes a Beamer theme instead (e.g., `theme: Madrid`).
+
+Four things are worth knowing before your first talk:
+
+1. Unlike your documents, revealjs decks hide code by default (i.e., `echo: false`). If you want code on your slides, then add `#| echo: true` to the chunk, or set it once in the YAML under `execute:`.
+2. Content that doesn't fit runs off the bottom of the slide rather than onto a new one. Generally, try using fewer words.
+3. To make a PDF of a revealjs deck, open it in Chrome or Firefox, press `E`, and print to PDF in landscape with no margins and background graphics turned on. If you'd rather send the HTML itself, then add `embed-resources: true` so that it's one file.
+
+## Manim Slides
+
+If your talk needs real animation, then you may want to consider **Manim**, the Python animation library behind 3Blue1Brown's videos that can draw animations, and [Manim Slides](https://github.com/jeertmans/manim-slides), which turns those animations into a presentation. You write the animation in Python, call `self.next_slide()` wherever you want a click, and then present it directly or convert it to HTML or PowerPoint.
+
+## Slide Design
+
+The commands above are the easy part. The harder part is deciding what goes on each slide, and four principles address the most common problems in statistics talks:
+
+1. Make each title a full-sentence takeaway rather than a topic, and give each slide only one. A title like "Results" tells the audience nothing, while "Coverage falls below 90% when n < 50" tells them what to look for in the figure beneath it. This is the core of Michael Alley's [assertion-evidence approach](https://writing.engr.psu.edu/research.html), and his studies found that audiences understood and remembered more from slides built this way than from a topic title over a bulleted list. Note that the example deck above breaks this rule: "What I Found" would be better as "Coverage held up in every setting but one."
+2. Show the evidence instead of listing it. Under the title, put a figure, a diagram, or an image rather than bullets. Note that an audience that's reading a paragraph isn't listening to you.
+3. Use equations sparingly. The [Leek group's guide to giving talks](https://github.com/jtleek/talkguide), written for students in statistics and computational biology, recommends words instead of symbols whenever possible, no more than two subscripts, and explaining the data before you show the equation. Try to move derivations to backup slides after your conclusion, where they're ready if someone asks.
+4. Remake your figures for the projector. [Ten Simple Rules for Better Figures](https://pmc.ncbi.nlm.nih.gov/articles/PMC4161295) argues that a figure lifted from a paper doesn't belong in a talk as is; on a slide, it needs to be simpler with one message visible at a glance. In practice, that means bigger text, thicker lines, and fewer panels. In `ggplot2`, adding `theme_bw(base_size = 20)` is a decent start; the package's own documentation suggests `theme_bw()` for projectors.
+
+## Further Readings
+
+- [Quarto's presentation docs](https://quarto.org/docs/presentations/) cover revealjs, Beamer, and PowerPoint in more depth.
+- [The Beamer user guide](https://mirrors.ctan.org/macros/latex/contrib/beamer/doc/beameruserguide.pdf) is the complete reference, and its themes chapter shows every built-in theme.
