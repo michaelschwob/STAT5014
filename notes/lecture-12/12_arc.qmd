@@ -43,6 +43,17 @@ ssh-keygen -t ed25519 # -t picks the algorithm; ed25519 is the current default
 ssh-copy-id yourpid@tinkercliffs1.arc.vt.edu # the last time it asks for your password
 ```
 
+If you're on Windows, then PowerShell will say that `ssh-copy-id` is not recognized because the SSH that comes with Windows does not include it. The line below accomplishes the same thing for Windows; it asks for your password and a Duo push one last time:
+
+```powershell
+## run this in PowerShell on your laptop (not on the cluster!)
+## send your public key to the cluster and add it to the keys that the cluster accepts
+## (if you made your key with ARC's walkthrough, then the file is id_rsa.pub instead)
+Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh yourpid@tinkercliffs1.arc.vt.edu "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+If that misbehaves, then Open OnDemand (see below) works, too. In its file browser, check "Show Dotfiles," open the `.ssh` folder in your home directory, and paste the contents of your `.pub` file as a new line in `authorized_keys`.
+
 The second thing we'll do is use an alias, which we covered all the way back in Lecture 1. Put this in `~/.ssh/config` on your laptop:
 
 ```
